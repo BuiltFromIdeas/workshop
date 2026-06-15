@@ -1,0 +1,26 @@
+#include <ESP32Servo.h>
+
+Servo myServo;
+
+const int irPin = 4; // IR sensor output pin
+const int servoPin = 18; // Servo signal pin
+
+void setup() {
+pinMode(irPin, INPUT);
+
+myServo.attach(servoPin);
+myServo.write(180); // Initial position
+}
+
+void loop() {
+int sensorState = digitalRead(irPin);
+
+// Most IR sensors output LOW when an object is detected
+if (sensorState == LOW) {
+myServo.write(90); // Object detected
+} else {
+myServo.write(180); // No object detected
+}
+
+delay(100);
+}
