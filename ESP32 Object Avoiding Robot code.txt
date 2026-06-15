@@ -1,0 +1,296 @@
+#include <ESP32Servo.h>
+
+// L298n motor driver
+
+#define IN1 16
+#define IN2 17
+#define IN3 18
+#define IN4 19
+
+#define ENA 22
+#define ENB 23
+
+
+// Ultrasonic Pins
+
+#define TRIG_PIN 5
+#define ECHO_PIN 27
+
+
+// IR  Sensors
+
+#define IR_LEFT 34
+#define IR_RIGHT 35
+
+
+// Servo
+
+#define SERVO_PIN 13
+
+Servo scanner;
+
+// PWM Channels
+const int freq = 1000;
+const int resolution = 8;
+
+const int channelA = 0;
+const int channelB = 1;
+
+int motorSpeed = 180;
+
+// Distance Threshold
+const int obstacleDistance = 25;
+
+void setup()
+{
+  Serial.begin(115200);
+
+  // Motor Pins
+  pinMode(IN1, OUTPUT);
+  pinMode(IN2, OUTPUT);
+  pinMode(IN3, OUTPUT);
+  pinMode(IN4, OUTPUT);
+
+  // IR Sensors
+  pinMode(IR_LEFT, INPUT);
+  pinMode(IR_RIGHT, INPUT);
+
+  // Ultrasonic
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+
+  // PWM Setup
+const int channelA = 0;
+const int channelB = 1;
+
+ledcSetup(channelA, 1000, 8);
+ledcAttachPin(ENA, channelA);
+
+ledcSetup(channelB, 1000, 8);
+ledcAttachPin(ENB, channelB);
+
+ledcWrite(channelA, motorSpeed);
+ledcWrite(channelB, motorSpeed);
+
+  // Servo
+  scanner.attach(SERVO_PIN);
+  scanner.write(90);
+
+  delay(1000);
+
+  Serial.println("Robot Ready");
+}
+
+void loop()
+{
+  
+  // Stair Detection
+ 
+  int leftIR = digitalRead(IR_LEFT);
+  int rightIR = digitalRead(IR_RIGHT);
+
+  // Adjust HIGH/LOW if your sensors work opposite
+
+  if (leftIR == HIGH && rightIR == HIGH)
+  {
+    avoidCliffBoth();
+    return;
+  }
+
+  if (leftIR == HIGH)
+  {
+    avoidCliffLeft();
+    return;
+  }
+
+  if (rightIR == HIGH)
+  {
+    avoidCliffRight();
+    return;
+  }
+
+
+  // Obstacle Detection
+
+  long frontDistance = getDistance();
+
+  if (frontDistance < obstacleDistance)
+  {
+    avoidObstacle();
+  }
+  else
+  {
+    moveForward();
+  }
+}
+
+
+// Ultrasonic Distance
+
+long getDistance()
+{
+  digitalWrite(TRIG_PIN, LOW);
+  delayMicroseconds(2);
+
+  digitalWrite(TRIG_PIN, HIGH);
+  delayMicroseconds(10);
+
+  digitalWrite(TRIG_PIN, LOW);
+
+  long duration = pulseIn(ECHO_PIN, HIGH, 30000);
+
+  long distance = duration * 0.034 / 2;
+
+  if (distance == 0)
+    distance = 300;
+
+  return distance;
+}
+
+
+// Obstacle Avoidance
+
+void avoidObstacle()
+{
+  stopRobot();
+  delay(200);
+
+  int leftDistance = scanLeft();
+  delay(300);
+
+  int rightDistance = scanRight();
+  delay(300);
+
+  scanner.write(90);
+  delay(200);
+
+  if (leftDistance > rightDistance)
+  {
+    turnLeft();
+    delay(600);
+  }
+  else
+  {
+    turnRight();
+    delay(600);
+  }
+
+  stopRobot();
+}
+
+// Servo Scan
+
+int scanLeft()
+{
+  scanner.write(150);
+  delay(500);
+
+  return getDistance();
+}
+
+int scanRight()
+{
+  scanner.write(30);
+  delay(500);
+
+  return getDistance();
+}
+
+
+// Cliff Avoidance
+
+void avoidCliffLeft()
+{
+  Serial.println("LEFT EDGE");
+
+  stopRobot();
+  delay(100);
+
+  moveBackward();
+  delay(500);
+
+  turnRight();
+  delay(600);
+
+  stopRobot();
+}
+
+void avoidCliffRight()
+{
+  Serial.println("RIGHT EDGE");
+
+  stopRobot();
+  delay(100);
+
+  moveBackward();
+  delay(500);
+
+  turnLeft();
+  delay(600);
+
+  stopRobot();
+}
+
+void avoidCliffBoth()
+{
+  Serial.println("FRONT EDGE");
+
+  stopRobot();
+  delay(100);
+
+  moveBackward();
+  delay(700);
+
+  turnRight();
+  delay(1000);
+
+  stopRobot();
+}
+
+
+// Motor Functions
+
+void moveForward()
+{
+  digitalWrite(IN1, HIGH);
+  digitalWrite(IN2, LOW);
+
+  digitalWrite(IN3, HIGH);
+  digitalWrite(IN4, LOW);
+}
+
+void moveBackward()
+{
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, HIGH);
+
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, HIGH);
+}
+
+void turnLeft()
+{
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, HIGH);
+
+  digitalWrite(IN3, HIGH);
+  digitalWrite(IN4, LOW);
+}
+
+void turnRight()
+{
+  digitalWrite(IN1, HIGH);
+  digitalWrite(IN2, LOW);
+
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, HIGH);
+}
+
+void stopRobot()
+{
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, LOW);
+
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, LOW);
+}
